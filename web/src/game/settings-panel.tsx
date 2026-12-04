@@ -25,6 +25,9 @@ const KEYS: [string[], string][] = [
   [['Esc'], 'esc'],
   [['E'], 'e'],
   [['Home'], 'home'],
+  [['U'], 'u'],
+  [['H'], 'h'],
+  [['P'], 'p'],
 ];
 
 /**

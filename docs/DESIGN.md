@@ -80,6 +80,12 @@ Durations are also CSS variables in `tokens.css` (`--duration-piece-move` and ot
 - On your turn, every piece of yours that has a move wears a chalk ring that breathes slowly (1.8 s); the rings go once a piece is selected.
 - A tap that does nothing is answered in the status line for 2.5 s with a small shake: wait for the named player, the piece is blocked, the piece is not yours, or pick a ringed piece first.
 
+### Accessibility on the board
+
+- **Keys:** one tab stop on the board; arrows move between points, Enter or Space picks or moves, Esc lets go of a picked piece, E ends an optional jump chain, Home jumps to the centre. While the board has focus a line under the status lists the keys; the Settings panel lists them too.
+- **Screen readers:** every point has a label (place, piece, "you can move here"); tigers and goats are named as such in Bagh-chal. A hidden polite live region reads each move ("Blue moved from row 3, column 4 to row 4, column 4. 1 taken.") and whose turn is next. The active seat panel says "playing now".
+- **High contrast** (Settings, `highContrast`): straight board lines 50% thicker with bigger points (no wobble filter), a hard outline on every piece (chalk on dark courts), and bigger move dots and rings. It changes no colour tokens, so the one visual style stays.
+
 ### Hover and press
 
 - A link to another page scrolls smoothly to the top (instant under reduced motion); Back and Forward keep the browser's own scroll position (`ScrollToTop` in `web/src/app.tsx`).
@@ -121,6 +127,8 @@ Players can change the look of the court (the board surface and the page around 
 - **Tiles and segments:** picture tiles (`TILE`) lift 4 px with a clay tint and shadow on hover and take a 3 px charcoal ring when chosen; pill segments (`SEGMENT`) lift 2 px with a clay tint and shadow on hover.
 - **Seat panels** sit outside the board, never over it. In portrait: a row above the board and a row below. In landscape from `sm` (desktop, tablets, a turned phone): the board fills the height under the header and the panels stand in a column on each side, the top row's seats on the left and yours on the right. Four seats put two panels in each row, three put one above and two below, two put one above and one below (yours below). A panel shows the seat's piece with the timer ring, the name, an AI or away tag and the piece count; the active one lifts with a clay ring.
 - **Board size:** the view box hugs each board (`viewOf` in `board-view.ts`), so tall two-player boards use a phone's height. In portrait the board is as wide as the screen allows while panels and status still fit the screen height; in landscape it is as tall as the screen allows (`100dvh - 9rem`) while leaving the side columns about 30rem between them.
+
+- **Game controls on `/play`:** a row of chalk pills under the status: Undo (U: back to the last step a person played, taking back the AI replies after it), Hint (H: the hard AI's move, drawn as a dashed clay line from a pulsing ring to a clay dot and said in the status), Pause (P: the AI waits, the board takes no moves, a card offers Resume, Restart, Change players and Home) and Moves (the move list, newest first, in short tags such as `c4 × e4`; each row reads in full to screen readers). Online rooms have none of these: the server owns that game.
 
 ## Shared pieces
 

@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
-# Room pages are private games.
-Disallow: /r/
+# Room pages (/r/) say noindex themselves; they stay crawlable so link previews work.
 
 Sitemap: https://guti.rakibhasansohag.com/sitemap.xml

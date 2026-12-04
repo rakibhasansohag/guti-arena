@@ -277,6 +277,77 @@ function lauBoard(): Board {
   return makeBoard('lau', 7, points, lines, { 0: side(-1), 1: [], 2: side(1), 3: [] });
 }
 
+// ---- Grid boards with alternating diagonals, cut to a shape. ----
+
+/**
+ * Every grid point `inside` a `size` square, joined along rows and columns, and along diagonals
+ * through the points whose row + column is even (the pattern of the 5 by 5 boards). Each line is
+ * a maximal straight run of points, so a shape with arms gets one line per arm.
+ */
+function shapedGrid(
+  id: BoardId,
+  size: number,
+  inside: (r: number, c: number) => boolean,
+  start: Record<Seat, PointId[]>,
+): Board {
+  const points: Point[] = [];
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) if (inside(r, c)) points.push({ id: grid(r, c), x: c, y: r });
+  }
+  const has = (r: number, c: number) => r >= 0 && c >= 0 && r < size && c < size && inside(r, c);
+  const lines: PointId[][] = [];
+  for (const [dr, dc, even] of [
+    [0, 1, false],
+    [1, 0, false],
+    [1, 1, true],
+    [1, -1, true],
+  ] as const) {
+    for (const p of points) {
+      const [r, c] = [p.y, p.x];
+      if (even && (r + c) % 2 !== 0) continue;
+      if (has(r - dr, c - dc)) continue; // not the start of a run
+      const run: PointId[] = [];
+      for (let k = 0; has(r + k * dr, c + k * dc); k++) run.push(grid(r + k * dr, c + k * dc));
+      if (run.length >= 2) lines.push(run);
+    }
+  }
+  return makeBoard(id, size, points, lines, start);
+}
+
+/**
+ * Crossroads, a Guti Arena original for four: a plus-shaped board on a 9 by 9 grid, each arm 3
+ * points wide and 3 long, 45 points. Each player fills one arm (9 pieces); the 3 by 3 crossing in
+ * the middle starts empty, so the first fights happen there.
+ */
+function crossBoard(): Board {
+  const SIZE = 9;
+  const inside = (r: number, c: number) => (r >= 3 && r <= 5) || (c >= 3 && c <= 5);
+  const north: [number, number][] = [];
+  for (let r = 0; r < 3; r++) for (let c = 3; c < 6; c++) north.push([r, c]);
+  const startOf = (seat: Seat) =>
+    north.map(([r, c]) => {
+      const [x, y] = rotate(c, r, seat, SIZE);
+      return grid(y, x);
+    });
+  return shapedGrid('cross', SIZE, inside, {
+    0: startOf(0),
+    1: startOf(1),
+    2: startOf(2),
+    3: startOf(3),
+  });
+}
+
+/**
+ * Big field, a Guti Arena original for two: a 7 by 7 grid with alternating diagonals, 49 points.
+ * Each player starts on their three nearest rows (21 pieces); only the middle row is empty.
+ */
+function fieldBoard(): Board {
+  const SIZE = 7;
+  const rows = (from: number) =>
+    Array.from({ length: 3 * SIZE }, (_, k) => grid(from + Math.floor(k / SIZE), k % SIZE));
+  return shapedGrid('field', SIZE, () => true, { 0: rows(0), 1: [], 2: rows(4), 3: [] });
+}
+
 /** Grid rows 0 and 1 as [x, y]. */
 const TWO_ROWS = Array.from({ length: 10 }, (_, k): [number, number] => [k % 5, Math.floor(k / 5)]);
 
@@ -298,6 +369,8 @@ export const BOARDS: Record<BoardId, Board> = {
     seats: [0, 2],
     start: { 0: ['g-0-0', 'g-0-4', 'g-4-0', 'g-4-4'], 1: [], 2: [], 3: [] },
   },
+  cross: crossBoard(),
+  field: fieldBoard(),
 };
 
 export const BOARD_IDS = Object.keys(BOARDS) as BoardId[];

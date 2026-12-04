@@ -55,7 +55,7 @@ export default {
   'features.title': 'Seats, computer players and open code',
   'features.seats.title': 'Games for 2, 3 and 4 players',
   'features.seats.body':
-    'Six games on one site: Sholo Guti, Quick, Lau kata kati and Bagh-chal for two, Three corners for three, Four colours for four.',
+    'Eight games on one site: Sholo Guti, Quick, Big field, Lau kata kati and Bagh-chal for two, Three corners for three, Four colours and Crossroads for four.',
   'features.ai.title': 'Computer players at three levels',
   'features.ai.body':
     'Easy, medium and hard. Online, the computer also takes over a seat when someone leaves.',

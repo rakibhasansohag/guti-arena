@@ -5,6 +5,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // dist/.vite/manifest.json lists each page's files for the service worker (scripts/service-worker.mjs).
+  build: { manifest: true },
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },

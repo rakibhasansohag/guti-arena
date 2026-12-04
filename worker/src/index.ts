@@ -28,6 +28,7 @@ import {
   type Room as RoomData,
 } from './room-logic.ts';
 
+import { withNonce } from './nonce.ts';
 import { SHELL_PATH, roomPage } from './room-page.ts';
 
 export { RoomList } from './room-list.ts';
@@ -379,8 +380,10 @@ export default {
         return json({ error: 'method-not-allowed' }, 405);
       }
       const shell = await env.ASSETS.fetch(new URL(SHELL_PATH, url.origin));
-      return roomPage(shell, url);
+      return withNonce(roomPage(shell, url));
     }
+    // Every other page (wrangler.jsonc sends only pages here, not files): a fresh CSP nonce.
+    if (!pathname.startsWith('/api/')) return withNonce(await env.ASSETS.fetch(request));
     try {
       // Per IP and Cloudflare location, before any Durable Object is touched. The firewall rule on the
       // zone stops floods before the Worker; this is the fallback. No IP header in local tests.

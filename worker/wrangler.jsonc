@@ -10,13 +10,28 @@
   "routes": [{ "pattern": "guti.rakibhasansohag.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
-  // The built client, with single-page-app fallback. Only /api/* and room links (/r/*, the room
-  // page with that room's share preview) reach the Worker.
+  // The built client, with single-page-app fallback. Files (below, after "!") never reach the
+  // Worker. /api/*, room links (/r/*, with each room's share preview) and every other page do:
+  // pages get a fresh CSP nonce (src/nonce.ts). Add a new top-level folder in web/public here.
   "assets": {
     "directory": "../web/dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/r/*"],
+    "run_worker_first": [
+      "/*",
+      "!/assets/*",
+      "!/board/*",
+      "!/icons/*",
+      "!/og/*",
+      "!/reactions/*",
+      "!/sounds/*",
+      "!/textures/*",
+      "!/favicon.svg",
+      "!/manifest.webmanifest",
+      "!/robots.txt",
+      "!/sitemap.xml",
+      "!/sw.js",
+    ],
   },
   // One SQLite-backed Durable Object per room, and one (named 'all') holding the public room list.
   "durable_objects": {

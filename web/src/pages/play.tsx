@@ -36,6 +36,7 @@ import {
   play,
   saveLook,
   useSavedLook,
+  useSettings,
 } from '@/game';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -129,6 +130,9 @@ export default function Page() {
   }));
   const [{ state, past }, dispatch] = useReducer(reduce, { state: null, past: [] });
   const [paused, setPaused] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
+  const bold = useSettings().highContrast;
+  const num = useNum();
   const [hint, setHint] = useState<{ state: GameState; choice: Choice } | null>(null);
   const [thinking, setThinking] = useState<GameState | null>(null);
   const look = useSavedLook();
@@ -282,7 +286,15 @@ export default function Page() {
                 )}
               </AnimatePresence>
             </div>
-            <div className="mx-auto mt-2 flex w-full max-w-xl flex-wrap justify-center gap-2 px-4">
+            {/* One solid chalk dock, so the buttons read the same on every court and scene. */}
+            <div
+              role="toolbar"
+              aria-label={t('control.bar')}
+              className={cn(
+                'mx-auto mt-2 grid w-[calc(100%-2rem)] max-w-xl grid-cols-4 gap-1 rounded-clay bg-card p-1.5 text-charcoal shadow-clay 3xl:max-w-2xl',
+                bold && 'ring-2 ring-charcoal',
+              )}
+            >
               <ControlButton
                 icon={<Undo2 />}
                 label={t('control.undo')}
@@ -305,8 +317,19 @@ export default function Page() {
                 disabled={state.winner !== null}
                 onClick={togglePause}
               />
-              <MoveLog past={past} board={state.board} />
+              <ControlButton
+                icon={<ListOrdered />}
+                label={t('control.movesShort')}
+                badge={num(past.length)}
+                expanded={logOpen}
+                controls="move-log"
+                onClick={() => {
+                  play('click');
+                  setLogOpen((o) => !o);
+                }}
+              />
             </div>
+            {logOpen && <MoveLog past={past} board={state.board} />}
           </div>
         ) : (
           <SetupCard look={look} setup={setup} onChange={setSetup} onStart={start} />
@@ -439,34 +462,53 @@ function SetupCard({
 }
 
 /** A pill under the board: icon and word, with its key shortcut announced. */
+/**
+ * One button of the dock under the board: icon over a short word on phones, side by side from
+ * `sm`. Disabled buttons only fade their ink (the chalk stays solid); on and open turn charcoal.
+ */
 function ControlButton({
   icon,
   label,
   shortcut,
+  badge,
   disabled,
   pressed,
+  expanded,
+  controls,
   onClick,
 }: {
   icon: ReactNode;
   label: string;
-  shortcut: string;
+  shortcut?: string;
+  badge?: string;
   disabled?: boolean;
   pressed?: boolean;
+  expanded?: boolean;
+  controls?: string;
   onClick: () => void;
 }) {
   return (
-    <Button
-      variant="outline"
+    <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
+      aria-expanded={expanded}
+      aria-controls={controls}
       aria-keyshortcuts={shortcut}
-      title={`${label} (${shortcut})`}
-      className="h-11 gap-2 rounded-full bg-chalk px-4 font-display text-sm font-extrabold text-charcoal shadow-clay hover:bg-chalk hover:shadow-clay-lift aria-pressed:bg-charcoal aria-pressed:text-chalk sm:text-base [&_svg:not([class*='size-'])]:size-5"
+      title={shortcut ? `${label} (${shortcut})` : label}
+      className="relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 font-display text-xs leading-tight font-extrabold transition-[background-color,color,scale] duration-200 ease-clay hover:bg-clay/15 active:scale-95 disabled:pointer-events-none disabled:text-charcoal/45 aria-expanded:bg-charcoal aria-expanded:text-chalk aria-pressed:bg-charcoal aria-pressed:text-chalk sm:h-12 sm:flex-row sm:gap-2 sm:text-sm 3xl:h-14 3xl:text-base [&_svg]:size-5 [&_svg]:shrink-0"
     >
       {icon}
-      {label}
-    </Button>
+      <span className="max-w-full truncate">
+        {label}
+        {badge !== undefined && (
+          <span className="ml-1 rounded-full bg-clay-deep px-1.5 text-[0.7rem] text-chalk tabular-nums">
+            {badge}
+          </span>
+        )}
+      </span>
+    </button>
   );
 }
 
@@ -524,66 +566,48 @@ function MoveLog({ past, board }: { past: Step[]; board: BoardId | undefined }) 
   const num = useNum();
   const seatName = useSeatName(board);
   const place = usePlace();
-  const [open, setOpen] = useState(false);
   const b = BOARDS[board ?? 'four'];
   return (
-    <>
-      <Button
-        variant="outline"
-        aria-expanded={open}
-        aria-controls="move-log"
-        onClick={() => {
-          play('click');
-          setOpen((o) => !o);
-        }}
-        className="h-11 gap-2 rounded-full bg-chalk px-4 font-display text-sm font-extrabold text-charcoal shadow-clay hover:bg-chalk hover:shadow-clay-lift aria-expanded:bg-charcoal aria-expanded:text-chalk sm:text-base [&_svg:not([class*='size-'])]:size-5"
-      >
-        <ListOrdered />
-        {t('control.moves', { n: num(past.length) })}
-      </Button>
-      {open && (
-        <ol
-          id="move-log"
-          aria-label={t('control.movesTitle')}
-          className="mt-1 max-h-56 w-full overflow-y-auto rounded-clay bg-card p-3 text-sm shadow-clay"
-        >
-          {past.length === 0 && <li>{t('log.empty')}</li>}
-          {past
-            .map((p, i) => ({ p, i }))
-            .reverse()
-            .map(({ p: { seat, choice }, i }) => {
-              const took = choice !== 'end-chain' && jumpedPoint(choice, b) !== null;
-              const what =
-                choice === 'end-chain'
-                  ? t('log.endChain')
-                  : choice.from === HAND
-                    ? `+ ${place.short(choice.to)}`
-                    : `${place.short(choice.from)} ${took ? '×' : '→'} ${place.short(choice.to)}`;
-              const said =
-                choice === 'end-chain'
-                  ? t('log.endChain')
-                  : choice.from === HAND
-                    ? t('say.place', { name: seatName(seat), to: place.full(choice.to) })
-                    : t('say.move', {
-                        name: seatName(seat),
-                        from: place.full(choice.from),
-                        to: place.full(choice.to),
-                      }) + (took ? `. ${t('say.capture', { n: num(1) })}` : '');
-              return (
-                <li
-                  key={i}
-                  aria-label={`${num(i + 1)}. ${said}`}
-                  className="flex items-center gap-2 border-b border-charcoal/10 py-1 last:border-0"
-                >
-                  <span className="w-8 text-right tabular-nums opacity-70">{num(i + 1)}</span>
-                  <SeatPip seat={seat} board={board} className="size-5" />
-                  <span className="font-display font-extrabold tabular-nums">{what}</span>
-                </li>
-              );
-            })}
-        </ol>
-      )}
-    </>
+    <ol
+      id="move-log"
+      aria-label={t('control.movesTitle')}
+      className="mx-auto mt-2 max-h-56 w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-clay bg-card p-3 text-sm text-charcoal shadow-clay 3xl:max-w-2xl"
+    >
+      {past.length === 0 && <li>{t('log.empty')}</li>}
+      {past
+        .map((p, i) => ({ p, i }))
+        .reverse()
+        .map(({ p: { seat, choice }, i }) => {
+          const took = choice !== 'end-chain' && jumpedPoint(choice, b) !== null;
+          const what =
+            choice === 'end-chain'
+              ? t('log.endChain')
+              : choice.from === HAND
+                ? `+ ${place.short(choice.to)}`
+                : `${place.short(choice.from)} ${took ? '×' : '→'} ${place.short(choice.to)}`;
+          const said =
+            choice === 'end-chain'
+              ? t('log.endChain')
+              : choice.from === HAND
+                ? t('say.place', { name: seatName(seat), to: place.full(choice.to) })
+                : t('say.move', {
+                    name: seatName(seat),
+                    from: place.full(choice.from),
+                    to: place.full(choice.to),
+                  }) + (took ? `. ${t('say.capture', { n: num(1) })}` : '');
+          return (
+            <li
+              key={i}
+              aria-label={`${num(i + 1)}. ${said}`}
+              className="flex items-center gap-2 border-b border-charcoal/10 py-1 last:border-0"
+            >
+              <span className="w-8 text-right tabular-nums opacity-70">{num(i + 1)}</span>
+              <SeatPip seat={seat} board={board} className="size-5" />
+              <span className="font-display font-extrabold tabular-nums">{what}</span>
+            </li>
+          );
+        })}
+    </ol>
   );
 }
 

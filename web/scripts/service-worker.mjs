@@ -24,11 +24,12 @@ const visit = (key) => {
 };
 for (const key of Object.keys(manifest)) visit(key);
 
+/** Bangla and English (`/en`, see src/i18n) copies of the home page and /play. */
+const PAGES = ['/', '/play', '/en/', '/en/play'];
 const sounds = (await readdir(`${dist}/sounds`)).filter((f) => f.endsWith('.mp3'));
 const precache = [
   // Pages: '/' renders any route offline (its guard starts the app for another path).
-  '/',
-  '/play',
+  ...PAGES,
   ...files,
   ...sounds.map((f) => `/sounds/${f}`),
   '/textures/earth.webp',
@@ -123,10 +124,10 @@ await rm(`${dist}/.vite`, { recursive: true, force: true });
 const bytes = (
   await Promise.all(
     precache
-      .filter((p) => p !== '/' && p !== '/play')
+      .filter((p) => !PAGES.includes(p))
       .map((p) => readFile(`${dist}${p}`).then((b) => b.length)),
   )
 ).reduce((a, b) => a + b, 0);
 console.log(
-  `wrote dist/sw.js: ${precache.length} files to keep offline, ${Math.round(bytes / 1024)} KB before compression plus 2 pages`,
+  `wrote dist/sw.js: ${precache.length} files to keep offline, ${Math.round(bytes / 1024)} KB before compression plus ${PAGES.length} pages`,
 );

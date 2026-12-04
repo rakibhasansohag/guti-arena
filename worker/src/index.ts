@@ -28,6 +28,8 @@ import {
   type Room as RoomData,
 } from './room-logic.ts';
 
+import { SHELL_PATH, roomPage } from './room-page.ts';
+
 export { RoomList } from './room-list.ts';
 
 const MAX_SOCKETS = 16;
@@ -369,7 +371,16 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
+    // Room links: the prerendered room page with this room's title and share preview.
+    if (pathname.startsWith('/r/')) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return json({ error: 'method-not-allowed' }, 405);
+      }
+      const shell = await env.ASSETS.fetch(new URL(SHELL_PATH, url.origin));
+      return roomPage(shell, url);
+    }
     try {
       // Per IP and Cloudflare location, before any Durable Object is touched. The firewall rule on the
       // zone stops floods before the Worker; this is the fallback. No IP header in local tests.

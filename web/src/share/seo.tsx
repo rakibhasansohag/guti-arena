@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useLang } from '@/i18n';
+import { EN_PREFIX, useLang } from '@/i18n';
 
 export const SITE_URL = 'https://guti.rakibhasansohag.com';
 const OG_IMAGE = `${SITE_URL}/og/guti-arena.png`;
@@ -17,7 +17,7 @@ interface Props {
 export function Seo({ path, title, description, jsonLd = [] }: Props) {
   const lang = useLang();
   const bn = SITE_URL + path;
-  const en = `${bn}?lang=en`;
+  const en = SITE_URL + EN_PREFIX + path;
   const url = lang === 'en' ? en : bn;
   // index.html keeps a fallback <title> for client-rendered routes; make sure this one wins.
   useEffect(() => {

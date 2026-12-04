@@ -21,6 +21,8 @@ const START: Record<BoardId, { seats: Seat[]; pieces: Record<PointId, Seat>; inH
   lau: { seats: [0, 2], pieces: { 'g-2-3': 0, 'g-3-3': 2, 'g-5-3': 2 } },
   // Four goats are already taken (20 - 15 in hand - 1 on the board), so this one wins the game.
   bagh: { seats: [0, 2], pieces: { 'g-0-0': 0, 'g-1-1': 2 }, inHand: 15 },
+  cross: { seats: [0, 1], pieces: { 'g-4-2': 0, 'g-4-3': 1, 'g-3-4': 1 } },
+  field: { seats: [0, 2], pieces: { 'g-3-1': 0, 'g-3-2': 2, 'g-4-4': 2 } },
 };
 
 const fresh = (board: BoardId): GameState => ({

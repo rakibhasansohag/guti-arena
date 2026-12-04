@@ -1,12 +1,14 @@
-import { lazy, Suspense, useEffect, type ComponentType } from 'react';
+import { Fragment, lazy, Suspense, useEffect, type ComponentType } from 'react';
 import {
   BrowserRouter,
   Navigate,
   Route,
   Routes,
   useLocation,
+  useNavigate,
   useNavigationType,
 } from 'react-router';
+import { pathIn, useLang } from '@/i18n';
 
 /**
  * A lazy page. After a deploy an open tab still asks for the old page files, which are gone;
@@ -49,17 +51,35 @@ function ScrollToTop() {
   return null;
 }
 
+/** In English, an in-app link to a page with an `/en` copy (`<Link to="/play">`) lands on that copy. */
+function LangPath() {
+  const { pathname, search, hash } = useLocation();
+  const lang = useLang();
+  const navigate = useNavigate();
+  const to = pathIn(lang, pathname);
+  useEffect(() => {
+    if (to !== pathname) void navigate(`${to}${search}${hash}`, { replace: true });
+  }, [to, pathname, search, hash, navigate]);
+  return null;
+}
+
 /** The route tree, shared by the browser app and the build-time prerender. */
 export function AppRoutes() {
   return (
     <Suspense fallback={null}>
       <ScrollToTop />
+      <LangPath />
       <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/how-to-play" element={<HowToPlay />} />
-        <Route path="/how-to-play/:game" element={<Guide />} />
-        <Route path="/play" element={<Play />} />
-        <Route path="/rooms" element={<Rooms />} />
+        {/* Each page with an English copy is also served under /en (see i18n `EN_PREFIX`). */}
+        {['', '/en'].map((at) => (
+          <Fragment key={at}>
+            <Route path={`${at}/`} element={<Landing />} />
+            <Route path={`${at}/how-to-play`} element={<HowToPlay />} />
+            <Route path={`${at}/how-to-play/:game`} element={<Guide />} />
+            <Route path={`${at}/play`} element={<Play />} />
+            <Route path={`${at}/rooms`} element={<Rooms />} />
+          </Fragment>
+        ))}
         <Route path="/r/:code" element={<Room />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

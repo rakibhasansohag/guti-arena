@@ -27,19 +27,21 @@ No betting, wagering or money features anywhere, including copy and art.
   - `pnpm --filter web make-images` regenerates `public/og/guti-arena.png`, `public/icons/*` and the board pictures `public/board/*.webp` with headless Edge or Chrome and ffmpeg. Re-run it after changing `BoardArt` or the start position.
 - `worker/`: Cloudflare Worker. `wrangler.jsonc` serves `../web/dist` with single-page-app fallback; only `/api/*` runs the Worker. Durable Object bindings `ROOM` (class `Room`, one per room) and `ROOM_LIST` (class `RoomList` in `src/room-list.ts`, one instance named `all` holding the public list), both SQLite storage (declared with `exports`). `GET /api/rooms` reads the list through `caches.default` for 2 s. A locked room stores only a salted SHA-256 of its password and sends sockets that have not joined a redacted state (no game, names or host); wrong passwords close the socket after 5 and are capped at 20 a minute per room. Only the host's own sockets get the real `hostId` (it is a player's rejoin credential; others get `'-'`). Up to 16 sockets per room and 6 per IP (kept as a room-scoped hash, never the address). People without a seat are forgotten when they leave; the room keeps only the seated, the host and the owner. `RoomList` pushes the list to `/api/rooms/live` viewers at most once a second. Every `/api` request is rate limited per IP by the `API_LIMIT` binding (120 a minute per Cloudflare location), and a browser `Origin` other than our own host or localhost gets 403. Room messages skip both the firewall rule and `API_LIMIT`, so each socket may burst 8, then send 4 a second; a message that changes nothing is neither saved nor broadcast, a watcher coming or going is broadcast but not saved, and the alarm is set only when its time changes. The live list takes 20 viewers per IP. Server AI moves use `SERVER_AI` (search budgets of 1,500 nodes, 300 on Bagh-chal and Lau kata kati) to stay a few ms under the 10 ms CPU limit, so online Hard searches less deeply than solo Hard. Run `pnpm --filter worker cf-typegen` after editing `wrangler.jsonc`. Room rules are plain functions in `src/room-logic.ts` (tested in `test/`); `src/index.ts` is the Durable Object and the `/api` routes. Deployed to the custom domain `guti.rakibhasansohag.com` (`workers_dev` off). Secret `TURNSTILE_SECRET` is set in Cloudflare; `.dev.vars` holds Cloudflare's public always-pass test secret for local dev.
 - `docs/DESIGN.md`: the design system.
-- `.github/workflows/deploy.yml`: every push to `main` runs lint, typecheck and tests, builds the web app and deploys the Worker. It needs the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. A failed check stops the deploy. To deploy by hand: `pnpm --filter web build` then `pnpm --filter worker run deploy`.
+- `.github/workflows/deploy.yml`: every push to `main` runs lint, typecheck and tests, builds the web app, runs the browser smoke tests and deploys the Worker. `.github/workflows/check.yml` runs the same checks (no deploy) on every pull request.
+- `web/e2e/`: Playwright smoke tests in a phone-sized Chromium against the built site served by `wrangler dev` (`web/playwright.config.ts`, port 8788, its own `--persist-to`): landing, a guide, a solo game that takes a move, `/rooms`, a closed room's link. Run `pnpm --filter web build` then `pnpm --filter web e2e`. They don't create rooms (that needs Turnstile). It needs the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. A failed check stops the deploy. To deploy by hand: `pnpm --filter web build` then `pnpm --filter worker run deploy`.
 
 ## Scripts (from the repo root)
 
-| Command          | Does                                                                        |
-| ---------------- | --------------------------------------------------------------------------- |
-| `pnpm install`   | Install everything (pnpm workspaces)                                        |
-| `pnpm dev`       | Web on 5173 (proxies `/api` to `API_PORT`, default 8787) and worker on 8787 |
-| `pnpm build`     | Build `web/dist`, then dry-run the worker bundle into `worker/dist`         |
-| `pnpm lint`      | oxlint, then ls-lint                                                        |
-| `pnpm typecheck` | `tsc` in every package                                                      |
-| `pnpm format`    | Prettier, whole repo                                                        |
-| `pnpm test`      | Vitest in `engine` and `worker`                                             |
+| Command                 | Does                                                                        |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `pnpm install`          | Install everything (pnpm workspaces)                                        |
+| `pnpm dev`              | Web on 5173 (proxies `/api` to `API_PORT`, default 8787) and worker on 8787 |
+| `pnpm build`            | Build `web/dist`, then dry-run the worker bundle into `worker/dist`         |
+| `pnpm lint`             | oxlint, then ls-lint                                                        |
+| `pnpm typecheck`        | `tsc` in every package                                                      |
+| `pnpm format`           | Prettier, whole repo                                                        |
+| `pnpm test`             | Vitest in `engine` and `worker`                                             |
+| `pnpm --filter web e2e` | Browser smoke tests against the built site (build first)                    |
 
 Run one package with `pnpm --filter <name> <script>`, e.g. `pnpm --filter @guti-arena/engine test`.
 

@@ -16,3 +16,7 @@ graphify-out
 .vite
 .DS_Store
 *.log
+
+# Playwright
+test-results
+playwright-report

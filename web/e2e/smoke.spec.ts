@@ -28,8 +28,10 @@ test('a solo game starts and takes a move', async ({ page }) => {
   await page.goto('/play?lang=en');
   await page.getByRole('button', { name: 'Start game' }).first().click();
 
-  // The AI seats before ours move first; then it is our turn.
-  await expect(page.getByText('Your turn: pick a piece')).toBeVisible({ timeout: 20_000 });
+  // The AI seats before ours move first; then it is our turn. Exact text: the screen-reader
+  // announcement of the last move ends with the same words.
+  const ourTurn = page.getByText('Your turn: pick a piece', { exact: true });
+  await expect(ourTurn).toBeVisible({ timeout: 20_000 });
 
   // Pick one of our pieces that can move, by keyboard (every point is a focusable button).
   const points = page.locator('[data-point]');
@@ -47,7 +49,7 @@ test('a solo game starts and takes a move', async ({ page }) => {
   }
   expect(moved).toBe(true);
   // The move is played: it is no longer our turn to pick.
-  await expect(page.getByText('Your turn: pick a piece')).toBeHidden({ timeout: 10_000 });
+  await expect(ourTurn).toBeHidden({ timeout: 10_000 });
   expect(errors).toEqual([]);
 });
 

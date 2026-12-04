@@ -5,6 +5,7 @@ import { Guti } from '@/share/guti';
 import { positions, viewOf, type Pos, type View } from './board-view.ts';
 import { CourtGround } from './court.tsx';
 import { COURT, shadeOf } from './look.ts';
+import { useSettings } from './settings.ts';
 
 /**
  * What every board drawing starts with: the court, the wobbly lines and the points.
@@ -27,6 +28,9 @@ export function BoardBase({
   plain?: boolean;
 }) {
   const line = COURT[look.court].line;
+  // High contrast: straight, thicker lines and bigger points, so the board reads at a glance.
+  const bold = useSettings().highContrast;
+  const wobble = !plain && !bold;
   const ground = (
     <CourtGround
       court={look.court}
@@ -39,7 +43,7 @@ export function BoardBase({
   );
   return (
     <>
-      {!plain && (
+      {wobble && (
         <defs>
           <filter id={`wobble-${uid}`} x="-5%" y="-5%" width="110%" height="110%">
             <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="7" />
@@ -64,9 +68,9 @@ export function BoardBase({
         </AnimatePresence>
       )}
       <g
-        filter={plain ? undefined : `url(#wobble-${uid})`}
+        filter={wobble ? `url(#wobble-${uid})` : undefined}
         stroke={line}
-        strokeWidth={0.1}
+        strokeWidth={bold ? 0.15 : 0.1}
         strokeLinecap="round"
         style={{ transition: 'stroke 250ms ease-out' }}
       >
@@ -78,7 +82,7 @@ export function BoardBase({
       </g>
       <g fill={line} style={{ transition: 'fill 250ms ease-out' }}>
         {board.points.map((p) => (
-          <circle key={p.id} cx={pos[p.id]!.x} cy={pos[p.id]!.y} r={0.08} />
+          <circle key={p.id} cx={pos[p.id]!.x} cy={pos[p.id]!.y} r={bold ? 0.12 : 0.08} />
         ))}
       </g>
     </>

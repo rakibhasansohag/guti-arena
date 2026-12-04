@@ -80,6 +80,12 @@ Durations are also CSS variables in `tokens.css` (`--duration-piece-move` and ot
 - On your turn, every piece of yours that has a move wears a chalk ring that breathes slowly (1.8 s); the rings go once a piece is selected.
 - A tap that does nothing is answered in the status line for 2.5 s with a small shake: wait for the named player, the piece is blocked, the piece is not yours, or pick a ringed piece first.
 
+### Accessibility on the board
+
+- **Keys:** one tab stop on the board; arrows move between points, Enter or Space picks or moves, Esc lets go of a picked piece, E ends an optional jump chain, Home jumps to the centre. While the board has focus a line under the status lists the keys; the Settings panel lists them too.
+- **Screen readers:** every point has a label (place, piece, "you can move here"); tigers and goats are named as such in Bagh-chal. A hidden polite live region reads each move ("Blue moved from row 3, column 4 to row 4, column 4. 1 taken.") and whose turn is next. The active seat panel says "playing now".
+- **High contrast** (Settings, `highContrast`): straight board lines 50% thicker with bigger points (no wobble filter), a hard outline on every piece (chalk on dark courts), and bigger move dots and rings. It changes no colour tokens, so the one visual style stays.
+
 ### Hover and press
 
 - A link to another page scrolls smoothly to the top (instant under reduced motion); Back and Forward keep the browser's own scroll position (`ScrollToTop` in `web/src/app.tsx`).

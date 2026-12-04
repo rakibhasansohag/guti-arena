@@ -9,6 +9,8 @@ export interface Tracked {
   /** Points whose pieces were captured since the previous state. */
   captured: PointId[];
   lastMove: { from: PointId; to: PointId } | null;
+  /** A piece that arrived from the hand (a goat placed in Bagh-chal). */
+  placed: PointId | null;
 }
 
 let seq = 0;
@@ -25,6 +27,7 @@ export function track(prev: Tracked | null, pieces: Record<PointId, Seat>, board
     moved: {},
     captured: [],
     lastMove: null,
+    placed: null,
   });
   if (!prev) return fresh();
 
@@ -38,12 +41,14 @@ export function track(prev: Tracked | null, pieces: Record<PointId, Seat>, board
   for (const id of Object.keys(pieces)) if (!added.includes(id)) keys[id] = prev.keys[id]!;
   const moved: Tracked['moved'] = {};
   let lastMove: Tracked['lastMove'] = null;
+  let placed: PointId | null = null;
   for (const to of added) {
     const from = removed
       .filter((r) => prev.pieces[r] === pieces[to])
       .sort((a, b) => dist(a, to) - dist(b, to))[0];
     if (from === undefined) {
       keys[to] = seq++;
+      placed = to;
       continue;
     }
     removed.splice(removed.indexOf(from), 1);
@@ -51,5 +56,5 @@ export function track(prev: Tracked | null, pieces: Record<PointId, Seat>, board
     moved[keys[to]] = { from, jump: jumpedPoint({ from, to }, board) !== null };
     lastMove = { from, to };
   }
-  return { pieces, keys, moved, captured: removed, lastMove };
+  return { pieces, keys, moved, captured: removed, lastMove, placed };
 }

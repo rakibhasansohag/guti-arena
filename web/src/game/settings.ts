@@ -12,6 +12,8 @@ export interface Settings {
   /** Buzz briefly on a capture and on your turn, where the device can. */
   vibration: boolean;
   reduceMotion: 'system' | 'on' | 'off';
+  /** Bolder board lines and outlined pieces, no hand-drawn wobble. */
+  highContrast: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reactionBubbles: true,
   vibration: true,
   reduceMotion: 'system',
+  highContrast: false,
 };
 
 const KEY = 'settings';
@@ -43,6 +46,7 @@ export function parseSettings(raw: unknown): Settings {
     vibration: bool(o.vibration, d.vibration),
     reduceMotion:
       o.reduceMotion === 'on' || o.reduceMotion === 'off' ? o.reduceMotion : d.reduceMotion,
+    highContrast: bool(o.highContrast, d.highContrast),
   };
 }
 

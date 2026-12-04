@@ -67,7 +67,11 @@ export default function Page() {
   // A guide's "play now" link opens the setup on that game: /play?game=<slug>.
   const [setup, setSetup] = useState<Setup>(() => ({
     ...DEFAULT_SETUP,
-    board: boardOfSlug(new URLSearchParams(location.search).get('game') ?? '') ?? 'four',
+    // No `location` in the build-time prerender. A `?game=` link renders fresh, not hydrated.
+    board:
+      (typeof location === 'undefined'
+        ? null
+        : boardOfSlug(new URLSearchParams(location.search).get('game') ?? '')) ?? 'four',
   }));
   const [state, setState] = useState<GameState | null>(null);
   const look = useSavedLook();

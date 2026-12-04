@@ -21,7 +21,7 @@ export default function Page() {
   return (
     <>
       <title>{t('meta.title')}</title>
-      {/* Rooms are not pages to find; robots.txt disallows /r/ too. */}
+      {/* Rooms are not pages to find. They stay crawlable so link previews work (the Worker also sends x-robots-tag). */}
       <meta name="robots" content="noindex" />
       {CODE.test(code) ? (
         <Room key={code} code={code} />

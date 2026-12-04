@@ -16,6 +16,8 @@ const app = (
   </StrictMode>
 );
 
-// Prerendered pages are Bangla; hydrate them in place, otherwise render fresh.
-if (root.hasChildNodes() && getLang() === 'bn') hydrateRoot(root, app);
+// Prerendered pages are Bangla; hydrate them in place, otherwise render fresh. A shell (the room
+// page while it connects, see scripts/prerender.mjs) is not this URL's markup: render over it.
+if (root.hasChildNodes() && getLang() === 'bn' && !root.hasAttribute('data-shell'))
+  hydrateRoot(root, app);
 else createRoot(root).render(app);

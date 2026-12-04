@@ -18,6 +18,14 @@ const SAMPLE: Record<Channel, Sound> = {
   effects: 'move',
 };
 const LONG_PRESS_MS = 550;
+/** The board's keys, shown in the panel: key caps and what they do. */
+const KEYS: [string[], string][] = [
+  [['←', '↑', '↓', '→'], 'arrows'],
+  [['Enter'], 'enter'],
+  [['Esc'], 'esc'],
+  [['E'], 'e'],
+  [['Home'], 'home'],
+];
 
 /**
  * The gear on every game page. A tap opens the settings; holding it mutes or unmutes at once.
@@ -222,6 +230,38 @@ function Panel({ settings: s }: { settings: Settings }) {
               </button>
             ))}
           </div>
+
+          <h3 className="mt-6 font-display text-lg font-extrabold">{t('settings.see')}</h3>
+          <Toggle
+            className="mt-2"
+            label={t('settings.contrast')}
+            hint={t('settings.contrast.hint')}
+            checked={s.highContrast}
+            onChange={(highContrast) => {
+              setSettings({ highContrast });
+              play('click');
+            }}
+          />
+
+          <h3 className="mt-6 font-display text-lg font-extrabold">{t('settings.keys')}</h3>
+          <p className="mt-1 text-sm">{t('settings.keys.lead')}</p>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
+            {KEYS.map(([keys, what]) => (
+              <div key={what} className="contents">
+                <dt className="flex gap-1">
+                  {keys.map((k) => (
+                    <kbd
+                      key={k}
+                      className="min-w-8 rounded-lg bg-chalk px-2 py-0.5 text-center font-display font-extrabold shadow-clay"
+                    >
+                      {k}
+                    </kbd>
+                  ))}
+                </dt>
+                <dd>{t(`settings.keys.${what}`)}</dd>
+              </div>
+            ))}
+          </dl>
         </motion.div>
       </Dialog.Content>
     </Dialog.Portal>
@@ -266,11 +306,13 @@ function ClaySlider({
 /** An on/off pill with a pebble knob, for one setting. */
 function Toggle({
   label,
+  hint,
   checked,
   onChange,
   className,
 }: {
   label: string;
+  hint?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   className?: string;
@@ -286,7 +328,10 @@ function Toggle({
         className,
       )}
     >
-      <span className="flex-1 leading-tight">{label}</span>
+      <span className="flex-1 leading-tight">
+        {label}
+        {hint && <span className="mt-0.5 block font-sans text-xs font-normal">{hint}</span>}
+      </span>
       <span
         aria-hidden="true"
         className={cn(

@@ -4,10 +4,12 @@ import { prerender } from 'react-dom/static';
 import { StaticRouter } from 'react-router';
 import { startPoints, type PointId, type Seat } from '@guti-arena/engine';
 import { AppRoutes } from './app.tsx';
+import { prerenderIn, stripEn } from './i18n/index.ts';
 import { BoardArt } from './share/board-art.tsx';
 
-/** A route's markup, with Suspense resolved, as one string. */
+/** A route's markup, with Suspense resolved, as one string, in the URL's language (`/en/...`). */
 export async function render(url: string): Promise<string> {
+  prerenderIn(stripEn(url) === null ? 'bn' : 'en');
   const { prelude } = await prerender(
     <StaticRouter location={url}>
       <AppRoutes />

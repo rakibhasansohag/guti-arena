@@ -174,4 +174,18 @@ export default {
   'boards.field.tag': '2 players · 21 pieces each',
   'boards.field.hint':
     'A Guti Arena original for two: a 7 by 7 board with diagonals, three full rows each and one empty row between. The long, planning game.',
+  'setup.mode': 'Mode',
+  'mode.classic': 'Classic',
+  'mode.chief': 'Chief',
+  'mode.classic.hint': 'The usual rules: take every rival piece.',
+  'mode.chief.hint':
+    'Each army has one chief, wearing a crown at the back. Jump a chief and its whole army leaves the board. Guard yours.',
+  'mode.chief.none': 'Bagh-chal has its own sides, so it is played the usual way.',
+  'setup.clock': 'Move clock',
+  'clock.off': 'Off',
+  'clock.seconds': '{n} s',
+  'clock.hint':
+    'Each person gets this long for a move. When time runs out, a medium AI moves for them.',
+  'point.chief': '{piece}, the chief',
+  'chief.lost': 'Chief taken',
 } satisfies Dict;

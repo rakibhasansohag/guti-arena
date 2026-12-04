@@ -55,6 +55,8 @@ Two `wrangler dev` runs in `worker/` share `.wrangler/state` and lock each other
 - **Capture:** jump over an adjacent piece of any other seat, along one straight line, to the empty point directly beyond. The jumped piece is removed. The same piece may keep jumping in the same turn or stop. Capturing is optional.
 - **Turn order:** clockwise, skipping eliminated seats and seats with no legal move.
 - **End:** a seat with no pieces is out. Last seat with pieces wins. If 40 full rounds pass with no capture, the seat with the most pieces wins; a tie is a draw.
+- **Chief mode** (`/play` only, `createGame(seats, board, { chief: true })`, not on Bagh-chal): `GameState.chiefs` holds each seat's chief point, which starts at the back of its army (`chiefStarts`). The chief moves with its piece; when it is jumped, every piece of that seat leaves the board. The AI takes an open chief, avoids leaving its own in reach (`chiefInDanger`), then searches as usual among the safe moves. Pieces wear a gold crown.
+- **Move clock** (`/play` only): off, 10 or 20 seconds a move for people; on timeout a medium AI move is played for them, like online.
 - **Looks:** court (surface and page scene) and piece set are cosmetic (`Look` in `protocol.ts`), picked before the game: each device picks its own on `/play`; in a room the host picks for everyone (`set-look`, lobby only).
 - **Timer online:** 30 seconds per turn. On timeout the server plays a medium-AI move for that seat.
 - **Host online:** the first player to join owns the room. If the host is gone for 20 seconds, the first connected player in join order becomes host; the owner gets it back on return.

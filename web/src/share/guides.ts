@@ -8,6 +8,8 @@ export const GUIDE_SLUG: Record<BoardId, string> = {
   quick: 'quick-guti',
   lau: 'lau-kata-kati',
   bagh: 'bagh-chal',
+  cross: 'crossroads',
+  field: 'big-field',
 };
 
 export const guidePath = (board: BoardId) => `/how-to-play/${GUIDE_SLUG[board]}`;

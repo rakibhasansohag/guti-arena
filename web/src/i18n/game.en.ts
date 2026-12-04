@@ -166,4 +166,12 @@ export default {
   'settings.keys.u': 'Undo your last move (this device)',
   'settings.keys.h': 'Show a hint (this device)',
   'settings.keys.p': 'Pause or resume (this device)',
+  'boards.cross': 'Crossroads',
+  'boards.cross.tag': '4 players · 9 pieces each',
+  'boards.cross.hint':
+    'A Guti Arena original for four: a plus-shaped board, one arm each, and an empty crossing in the middle where every fight happens.',
+  'boards.field': 'Big field',
+  'boards.field.tag': '2 players · 21 pieces each',
+  'boards.field.hint':
+    'A Guti Arena original for two: a 7 by 7 board with diagonals, three full rows each and one empty row between. The long, planning game.',
 } satisfies Dict;

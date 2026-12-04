@@ -97,8 +97,48 @@ function baghApply(s: GameState, m: Move): GameState {
   return next;
 }
 
+export interface GameOptions {
+  /** Chief mode: each seat gets one chief piece; when it is taken, that seat's pieces all leave. */
+  chief?: boolean;
+}
+
+/** Whether a board can be played in chief mode (Bagh-chal has its own sides). */
+export const chiefAllowed = (board: BoardId): boolean => board !== 'bagh';
+
+/**
+ * Each seat's chief: the start point deepest in the seat's own direction from the board's centre,
+ * the one nearest that line on a tie. It starts at the back of the army, so it must be dug out.
+ */
+export function chiefStarts(board: Board, seats: Seat[]): Partial<Record<Seat, PointId>> {
+  const at = Object.fromEntries(board.points.map((p) => [p.id, p]));
+  const c = at[board.centre]!;
+  const out: Partial<Record<Seat, PointId>> = {};
+  for (const seat of seats) {
+    const own = board.start[seat].map((id) => at[id]!);
+    if (own.length === 0) continue;
+    // The seat's direction: from the centre to the middle of its farthest points, which is
+    // straight out even when the army itself sits a little to one side.
+    const dist = (p: { x: number; y: number }) => Math.hypot(p.x - c.x, p.y - c.y);
+    const most = Math.max(...own.map(dist));
+    const rim = own.filter((p) => dist(p) > most - 1e-9);
+    const dx = rim.reduce((t, p) => t + p.x - c.x, 0);
+    const dy = rim.reduce((t, p) => t + p.y - c.y, 0);
+    const len = Math.hypot(dx, dy) || 1;
+    const [ux, uy] = [dx / len, dy / len];
+    const depth = (p: { x: number; y: number }) => (p.x - c.x) * ux + (p.y - c.y) * uy;
+    const aside = (p: { x: number; y: number }) => Math.abs((p.x - c.x) * uy - (p.y - c.y) * ux);
+    const best = [...own].sort((a, b) => depth(b) - depth(a) || aside(a) - aside(b))[0]!;
+    out[seat] = best.id;
+  }
+  return out;
+}
+
 /** A new game on `board`. Every seat must be one the board has; two-player boards use seats 0 and 2. */
-export function createGame(seats: Seat[], board: BoardId = 'four'): GameState {
+export function createGame(
+  seats: Seat[],
+  board: BoardId = 'four',
+  options: GameOptions = {},
+): GameState {
   const inPlay = [...new Set(seats)].sort((a, b) => a - b);
   if (inPlay.length < 2 || inPlay.length !== seats.length) {
     throw new Error('need 2 to 4 distinct seats');
@@ -116,6 +156,7 @@ export function createGame(seats: Seat[], board: BoardId = 'four'): GameState {
     quietRounds: 0,
     winner: null,
   };
+  if (options.chief && chiefAllowed(board)) s.chiefs = chiefStarts(b, inPlay);
   // The goats move first.
   return board === 'bagh' ? { ...s, turn: GOAT, inHand: BAGH_GOATS } : s;
 }
@@ -173,6 +214,7 @@ export function applyLegalMove(s: GameState, m: Move): GameState {
   const next: GameState = { ...s, seats: [...s.seats], pieces: { ...s.pieces } };
   next.pieces[m.to] = s.turn;
   delete next.pieces[m.from];
+  if (s.chiefs?.[s.turn] === m.from) next.chiefs = { ...s.chiefs, [s.turn]: m.to };
 
   const board = boardOf(s);
   const over = jumpedPoint(m, board);
@@ -181,7 +223,15 @@ export function applyLegalMove(s: GameState, m: Move): GameState {
     return next;
   }
 
+  const victim = s.pieces[over]!;
   delete next.pieces[over];
+  if (s.chiefs?.[victim] === over) {
+    // The chief fell: its whole army leaves the board.
+    for (const id in next.pieces) if (next.pieces[id] === victim) delete next.pieces[id];
+    const chiefs = { ...next.chiefs };
+    delete chiefs[victim];
+    next.chiefs = chiefs;
+  }
   next.quietRounds = 0;
   const counts = countPieces(next);
   const alive = next.seats.filter((seat) => counts[seat] > 0);

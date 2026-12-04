@@ -63,6 +63,8 @@ export interface GameBoardProps {
   bubbles?: Partial<Record<Seat, ReactNode>>;
   /** A suggested move to show (the Hint button); ignored once the state moves on. */
   hint?: { state: GameState; choice: Move | 'end-chain' } | null;
+  /** Length of a full turn on the clock, for the timer ring; the server's 30 s by default. */
+  turnMs?: number;
   /** The game is paused: nobody moves and the status says so. */
   paused?: boolean;
   className?: string;
@@ -80,6 +82,7 @@ export function GameBoard({
   bubbles,
   hint: suggestion,
   paused = false,
+  turnMs = TURN_MS,
   className,
 }: GameBoardProps) {
   const t = useT('game');
@@ -284,7 +287,12 @@ export function GameBoard({
 
   function label(id: PointId): string {
     const seat = state.pieces[id];
-    const what = seat === undefined ? t('point.empty') : pieceName(seat);
+    const what =
+      seat === undefined
+        ? t('point.empty')
+        : state.chiefs?.[seat] === id
+          ? t('point.chief', { piece: pieceName(seat) })
+          : pieceName(seat);
     const extra = targets.some((m) => m.to === id)
       ? t('point.target')
       : id === selected
@@ -326,6 +334,7 @@ export function GameBoard({
             : t('status.turn', { name: name(state.turn) });
 
   // What just happened, read out by screen readers: who moved from where to where, and what fell.
+  const chiefAt = Object.values(state.chiefs ?? {}).join(',');
   const shown = suggestion?.state === state ? suggestion.choice : null;
   const hintText = !shown
     ? ''
@@ -387,6 +396,8 @@ export function GameBoard({
           out={!bagh && counts[s] === 0}
           active={state.winner === null && state.turn === s}
           deadline={state.turn === s ? turnDeadline : null}
+          turnMs={turnMs}
+          chief={state.chiefs ? state.chiefs[s] !== undefined : undefined}
           bubble={bubbles?.[s]}
           bubbleBelow={row === 0}
           bubbleUpBeside={i === all.length - 1}
@@ -461,7 +472,7 @@ export function GameBoard({
               </g>
             )}
 
-            <Pieces tracked={tracked} pos={pos} uid={uid} />
+            <Pieces tracked={tracked} pos={pos} uid={uid} chiefs={chiefAt} />
 
             {!selected &&
               movable.map((id) => (
@@ -628,6 +639,19 @@ export function GameBoard({
   );
 }
 
+/** The chief's mark: a small gold crown with a charcoal rim on top of the piece. */
+function Crown() {
+  return (
+    <path
+      d="M-.2 -.12L-.22 -.36L-.1 -.24L0 -.4L.1 -.24L.22 -.36L.2 -.12Z"
+      fill="#F2C230"
+      stroke="var(--color-charcoal)"
+      strokeWidth={0.04}
+      strokeLinejoin="round"
+    />
+  );
+}
+
 /** Whether no piece has moved yet: every start point is filled and nothing else is. */
 function isFresh(state: GameState): boolean {
   const board = boardOf(state);
@@ -644,11 +668,15 @@ const Pieces = memo(function Pieces({
   tracked,
   pos,
   uid,
+  chiefs,
 }: {
   tracked: Tracked;
   pos: Pos;
   uid: string;
+  /** Points where a chief stands (chief mode), joined with commas so the memo holds. */
+  chiefs: string;
 }) {
+  const crowned = new Set(chiefs.split(','));
   return (
     <g className="pointer-events-none">
       <AnimatePresence>
@@ -687,6 +715,7 @@ const Pieces = memo(function Pieces({
               exit={{ opacity: 0, scale: 0.4, transition: { delay: 0.3, duration: 0.25 } }}
             >
               <use href={`#pebble-${seat}-${uid}`} />
+              {crowned.has(id) && <Crown />}
             </motion.g>
           );
         })}
@@ -707,7 +736,12 @@ function SeatPanel({
   bubble,
   bubbleBelow,
   bubbleUpBeside,
+  turnMs,
+  chief,
 }: {
+  turnMs: number;
+  /** Chief mode: whether this seat still has its chief. */
+  chief?: boolean;
   bubble: ReactNode;
   /** The top row's bubble opens downward, the bottom row's upward. */
   bubbleBelow: boolean;
@@ -738,7 +772,9 @@ function SeatPanel({
         className="size-10 shrink-0 overflow-visible sm:size-12"
       >
         <Guti set={pieces} seat={seat} board={board} />
-        {active && deadline !== null && <TimerRing key={deadline} deadline={deadline} />}
+        {active && deadline !== null && (
+          <TimerRing key={deadline} deadline={deadline} turnMs={turnMs} />
+        )}
       </svg>
       <span className="min-w-0 flex-1 leading-tight">
         <span className="flex items-center gap-1.5">
@@ -757,7 +793,9 @@ function SeatPanel({
             </span>
           )}
         </span>
-        <span className="block truncate text-xs sm:text-sm">{note}</span>
+        <span className="block truncate text-xs sm:text-sm">
+          {chief === false ? t('chief.lost') : note}
+        </span>
         {active && <span className="sr-only">{t('badge.playing')}</span>}
       </span>
       <AnimatePresence>
@@ -784,7 +822,7 @@ function SeatPanel({
 }
 
 /** Drains linearly to the deadline and pulses in the last five seconds. */
-function TimerRing({ deadline }: { deadline: number }) {
+function TimerRing({ deadline, turnMs }: { deadline: number; turnMs: number }) {
   const [left] = useState(() => Math.max(0, deadline - Date.now()));
   return (
     <motion.circle
@@ -794,7 +832,7 @@ function TimerRing({ deadline }: { deadline: number }) {
       strokeWidth={0.09}
       strokeLinecap="round"
       transform="rotate(-90)"
-      initial={{ pathLength: left / TURN_MS }}
+      initial={{ pathLength: left / turnMs }}
       animate={{ pathLength: 0, scale: [1, 1.12, 1] }}
       transition={{
         pathLength: { duration: left / 1000, ease: 'linear' },

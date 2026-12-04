@@ -30,14 +30,36 @@ const WIN = 1_000_000;
 
 const pick = <T>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
 
-export function chooseMove(s: GameState, level: AiLevel, opts: AiOptions = {}): Choice {
-  const moves = legalMoves(s);
+export function chooseMove(
+  s: GameState,
+  level: AiLevel,
+  opts: AiOptions = {},
+  only?: Move[],
+): Choice {
+  const moves = only ?? legalMoves(s);
   if (moves.length === 0) {
     if (s.chainFrom !== null) return 'end-chain';
     throw new Error('no legal move');
   }
   const isJump = (m: Move) => jumpedPoint(m, boardOf(s)) !== null;
   const id = boardOf(s).id;
+  if (s.chiefs) {
+    // The searches below do not know chiefs. Take a rival chief when one is open, and keep
+    // our own out of reach when any move can; then let the usual search choose among the rest.
+    const board = boardOf(s);
+    const kill = moves.find((m) => {
+      const over = jumpedPoint(m, board);
+      return over !== null && over === s.chiefs?.[s.pieces[over]!];
+    });
+    if (kill) return kill;
+    if (level !== 'easy') {
+      const safe = moves.filter((m) => !chiefInDanger(applyLegalMove(s, m), s.turn));
+      if (safe.length > 0 && safe.length < moves.length) {
+        return chooseMove({ ...s, chiefs: undefined }, level, opts, safe);
+      }
+    }
+    return chooseMove({ ...s, chiefs: undefined }, level, opts, moves);
+  }
   if (level !== 'easy') {
     const budget = opts.plainNodeBudget;
     if (id === 'bagh') return plain(s, moves, level === 'hard' ? 4 : 2, baghScore, budget);
@@ -50,6 +72,19 @@ export function chooseMove(s: GameState, level: AiLevel, opts: AiOptions = {}): 
   const tables = TABLES[boardOf(s).id];
   if (level === 'medium') return medium(s, moves, tables);
   return hard(s, moves, tables, opts.nodeBudget ?? HARD_NODE_BUDGET);
+}
+
+/** Whether any other seat could jump `seat`'s chief right now. */
+export function chiefInDanger(s: GameState, seat: Seat): boolean {
+  const chief = s.chiefs?.[seat];
+  if (s.winner !== null || chief === undefined || s.pieces[chief] !== seat) return false;
+  const board = boardOf(s);
+  for (const n of board.neighbours[chief]!) {
+    const enemy = s.pieces[n];
+    if (enemy === undefined || enemy === seat) continue;
+    if (board.jumps[n]!.some((j) => j.over === chief && s.pieces[j.to] === undefined)) return true;
+  }
+  return false;
 }
 
 /** How good a Bagh-chal position is for the tigers: goats taken, then tigers that can still move. */

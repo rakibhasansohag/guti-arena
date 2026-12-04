@@ -24,6 +24,8 @@ export interface GameState {
   chainFrom: PointId | null; // set while a piece is mid multi-jump
   quietRounds: number; // full rounds since the last capture
   inHand?: number; // Bagh-chal only: goats not yet placed
+  /** Chief mode only: where each seat's chief stands. Losing the chief knocks the seat out. */
+  chiefs?: Partial<Record<Seat, PointId>>;
   winner: Seat | 'draw' | null;
 }
 

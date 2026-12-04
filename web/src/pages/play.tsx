@@ -5,6 +5,7 @@ import { Lightbulb, ListOrdered, Pause, Play as Resume, Undo2 } from 'lucide-rea
 import {
   BOARDS,
   HAND,
+  chiefAllowed,
   jumpedPoint,
   applyMove,
   countPieces,
@@ -48,15 +49,24 @@ const KINDS: Kind[] = ['human', 'easy', 'medium', 'hard'];
 /** Time an AI move stays on screen before the next one, so moves are readable. */
 const AI_DELAY_MS = 700;
 
+type Mode = 'classic' | 'chief';
+/** Seconds a person has for each move; 0 is no clock. */
+const CLOCKS = [0, 10, 20] as const;
+type Clock = (typeof CLOCKS)[number];
+
 interface Setup {
   board: BoardId;
   kinds: Record<Seat, Kind>;
+  mode: Mode;
+  clock: Clock;
 }
 
 /** You sit south (seat 2, bottom) against medium AI by default. */
 const DEFAULT_SETUP: Setup = {
   board: 'four',
   kinds: { 0: 'medium', 1: 'medium', 2: 'human', 3: 'medium' },
+  mode: 'classic',
+  clock: 0,
 };
 
 /** Every seat of the board plays: the board sets the player count. */
@@ -124,8 +134,34 @@ export default function Page() {
   const turnKind = state ? setup.kinds[state.turn] : 'human';
   const start = () => {
     setPaused(false);
-    dispatch({ type: 'start', state: createGame(seats, setup.board) });
+    const chief = setup.mode === 'chief' && chiefAllowed(setup.board);
+    dispatch({ type: 'start', state: createGame(seats, setup.board, { chief }) });
   };
+
+  // The move clock: a person who runs out of time gets a medium AI move, as online.
+  const clockMs = setup.clock * 1000;
+  const [deadline, setDeadline] = useState<{ state: GameState; at: number } | null>(null);
+  useEffect(() => {
+    if (!state || !clockMs || paused || state.winner !== null || turnKind !== 'human') return;
+    // A chain keeps the clock that was running.
+    const at = deadline && state.chainFrom ? deadline.at : Date.now() + clockMs;
+    setDeadline({ state, at });
+    let live = true;
+    const id = setTimeout(
+      () =>
+        void askAi(state, 'medium').then((choice) => {
+          if (live) dispatch({ type: 'play', from: state, choice });
+        }),
+      Math.max(0, at - Date.now()),
+    );
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+    // `deadline` is read only to carry a chain's clock over; it must not restart the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, clockMs, paused, turnKind]);
+  const turnDeadline = deadline?.state === state && !paused ? deadline.at : null;
 
   // AI turns: think in the worker, then wait out the rest of the delay. Paused games wait.
   useEffect(() => {
@@ -217,7 +253,8 @@ export default function Page() {
                 paused={paused}
                 bottomSeat={solo}
                 seats={seatInfo}
-                turnDeadline={null}
+                turnDeadline={turnDeadline}
+                turnMs={clockMs || undefined}
                 hint={hint}
                 onMove={(choice) => dispatch({ type: 'play', from: state, choice })}
                 onEndChain={() => dispatch({ type: 'play', from: state, choice: 'end-chain' })}
@@ -287,6 +324,7 @@ function SetupCard({
   onStart: () => void;
 }) {
   const t = useT('game');
+  const num = useNum();
   const seatName = useSeatName(setup.board);
   return (
     <section className={cn(WRAP, 'py-6 sm:py-10')}>
@@ -329,6 +367,59 @@ function SetupCard({
             </li>
           ))}
         </ul>
+
+        <h2 id="mode-label" className="mt-6 font-display text-lg font-extrabold">
+          {t('setup.mode')}
+        </h2>
+        <div
+          role="group"
+          aria-labelledby="mode-label"
+          className="mt-2 flex gap-1 rounded-full bg-chalk/70 p-1"
+        >
+          {(['classic', 'chief'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={setup.mode === m}
+              disabled={m === 'chief' && !chiefAllowed(setup.board)}
+              onClick={() => {
+                play('click');
+                onChange({ ...setup, mode: m });
+              }}
+              className={cn(SEGMENT, 'disabled:pointer-events-none disabled:opacity-50')}
+            >
+              {t(`mode.${m}`)}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm">
+          {chiefAllowed(setup.board) ? t(`mode.${setup.mode}.hint`) : t('mode.chief.none')}
+        </p>
+
+        <h2 id="clock-label" className="mt-6 font-display text-lg font-extrabold">
+          {t('setup.clock')}
+        </h2>
+        <div
+          role="group"
+          aria-labelledby="clock-label"
+          className="mt-2 flex gap-1 rounded-full bg-chalk/70 p-1"
+        >
+          {CLOCKS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={setup.clock === c}
+              onClick={() => {
+                play('click');
+                onChange({ ...setup, clock: c });
+              }}
+              className={SEGMENT}
+            >
+              {c === 0 ? t('clock.off') : t('clock.seconds', { n: num(c) })}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm">{t('clock.hint')}</p>
 
         <LookPicker value={look} onChange={saveLook} className="mt-6" />
 

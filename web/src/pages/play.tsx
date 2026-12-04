@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
+import { Lightbulb, ListOrdered, Pause, Play as Resume, Undo2 } from 'lucide-react';
 import {
   BOARDS,
+  HAND,
+  chiefAllowed,
+  jumpedPoint,
   applyMove,
   countPieces,
   createGame,
@@ -18,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { askAi } from '@/game/ask-ai';
 import { useNum } from '@/game/use-num';
+import { usePlace } from '@/game/use-place';
 import { useSeatName } from '@/game/use-seat-name';
 import {
   BoardPicker,
@@ -44,22 +49,71 @@ const KINDS: Kind[] = ['human', 'easy', 'medium', 'hard'];
 /** Time an AI move stays on screen before the next one, so moves are readable. */
 const AI_DELAY_MS = 700;
 
+type Mode = 'classic' | 'chief';
+/** Seconds a person has for each move; 0 is no clock. */
+const CLOCKS = [0, 10, 20] as const;
+type Clock = (typeof CLOCKS)[number];
+
 interface Setup {
   board: BoardId;
   kinds: Record<Seat, Kind>;
+  mode: Mode;
+  clock: Clock;
 }
 
 /** You sit south (seat 2, bottom) against medium AI by default. */
 const DEFAULT_SETUP: Setup = {
   board: 'four',
   kinds: { 0: 'medium', 1: 'medium', 2: 'human', 3: 'medium' },
+  mode: 'classic',
+  clock: 0,
 };
 
 /** Every seat of the board plays: the board sets the player count. */
 const seatsOf = (s: Setup): Seat[] => BOARDS[s.board].seats;
 
-function apply(s: GameState, choice: Move | 'end-chain'): GameState {
+type Choice = Move | 'end-chain';
+
+function apply(s: GameState, choice: Choice): GameState {
   return choice === 'end-chain' ? endChain(s) : applyMove(s, choice);
+}
+
+/** One played step: the state before it, who played it and what they chose. */
+export interface Step {
+  before: GameState;
+  seat: Seat;
+  choice: Choice;
+}
+
+interface Game {
+  state: GameState | null;
+  past: Step[];
+}
+
+type Action =
+  | { type: 'start'; state: GameState }
+  | { type: 'setup' }
+  | { type: 'play'; from: GameState; choice: Choice }
+  | { type: 'undo'; to: number };
+
+/** The game and its history. A move made for an old state (a slow AI after an undo) is dropped. */
+function reduce(g: Game, a: Action): Game {
+  switch (a.type) {
+    case 'start':
+      return { state: a.state, past: [] };
+    case 'setup':
+      return { state: null, past: [] };
+    case 'play':
+      if (g.state !== a.from) return g;
+      return {
+        state: apply(a.from, a.choice),
+        past: [...g.past, { before: a.from, seat: a.from.turn, choice: a.choice }],
+      };
+    case 'undo': {
+      const step = g.past[a.to];
+      return step ? { state: step.before, past: g.past.slice(0, a.to) } : g;
+    }
+  }
 }
 
 export default function Page() {
@@ -73,28 +127,103 @@ export default function Page() {
         ? null
         : boardOfSlug(new URLSearchParams(location.search).get('game') ?? '')) ?? 'four',
   }));
-  const [state, setState] = useState<GameState | null>(null);
+  const [{ state, past }, dispatch] = useReducer(reduce, { state: null, past: [] });
+  const [paused, setPaused] = useState(false);
+  const [hint, setHint] = useState<{ state: GameState; choice: Choice } | null>(null);
+  const [thinking, setThinking] = useState<GameState | null>(null);
   const look = useSavedLook();
 
   const seats = seatsOf(setup);
   const humans = seats.filter((s) => setup.kinds[s] === 'human');
   const turnKind = state ? setup.kinds[state.turn] : 'human';
+  const start = () => {
+    setPaused(false);
+    const chief = setup.mode === 'chief' && chiefAllowed(setup.board);
+    dispatch({ type: 'start', state: createGame(seats, setup.board, { chief }) });
+  };
 
-  // AI turns: think in the worker, then wait out the rest of the delay.
+  // The move clock: a person who runs out of time gets a medium AI move, as online.
+  const clockMs = setup.clock * 1000;
+  const [deadline, setDeadline] = useState<{ state: GameState; at: number } | null>(null);
   useEffect(() => {
-    if (!state || state.winner !== null || turnKind === 'human') return;
+    if (!state || !clockMs || paused || state.winner !== null || turnKind !== 'human') return;
+    // A chain keeps the clock that was running.
+    const at = deadline && state.chainFrom ? deadline.at : Date.now() + clockMs;
+    setDeadline({ state, at });
+    let live = true;
+    const id = setTimeout(
+      () =>
+        void askAi(state, 'medium').then((choice) => {
+          if (live) dispatch({ type: 'play', from: state, choice });
+        }),
+      Math.max(0, at - Date.now()),
+    );
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
+    // `deadline` is read only to carry a chain's clock over; it must not restart the timer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, clockMs, paused, turnKind]);
+  const turnDeadline = deadline?.state === state && !paused ? deadline.at : null;
+
+  // AI turns: think in the worker, then wait out the rest of the delay. Paused games wait.
+  useEffect(() => {
+    if (!state || paused || state.winner !== null || turnKind === 'human') return;
     let live = true;
     const started = Date.now();
     void askAi(state, turnKind).then((choice) => {
       const wait = Math.max(0, AI_DELAY_MS - (Date.now() - started));
       setTimeout(() => {
-        if (live) setState((s) => (s === state ? apply(s, choice) : s));
+        if (live) dispatch({ type: 'play', from: state, choice });
       }, wait);
     });
     return () => {
       live = false;
     };
-  }, [state, turnKind]);
+  }, [state, turnKind, paused]);
+
+  /** Undo goes back to the last step a person played, taking back the AI replies after it. */
+  const undoTo = past.findLastIndex((p) => setup.kinds[p.seat] === 'human');
+  const canUndo = undoTo >= 0 && !paused;
+  const humanTurn = !!state && state.winner === null && turnKind === 'human';
+  const canHint = humanTurn && !paused && thinking !== state && hint?.state !== state;
+
+  const undo = () => {
+    if (!canUndo) return;
+    play('click');
+    dispatch({ type: 'undo', to: undoTo });
+  };
+  const askHint = () => {
+    if (!state || !canHint) return;
+    play('click');
+    setThinking(state);
+    void askAi(state, 'hard').then((choice) => {
+      setThinking(null);
+      setHint({ state, choice });
+    });
+  };
+  const togglePause = () => {
+    if (!state || state.winner !== null) return;
+    play('click');
+    setPaused((p) => !p);
+  };
+
+  // U undo, H hint, P pause: anywhere on the page, except while typing or in a dialog.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [role="dialog"]')) return;
+      const act = { u: undo, h: askHint, p: togglePause }[e.key.toLowerCase()];
+      if (act) {
+        e.preventDefault();
+        act();
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  });
 
   const solo = humans.length === 1 ? humans[0]! : null;
   // Pass-and-play: whoever's turn it is moves; the board keeps south at the bottom.
@@ -120,35 +249,67 @@ export default function Page() {
 
       <main className="flex flex-1 flex-col items-center justify-center pb-4">
         {state ? (
-          <div className="relative w-full">
-            <GameBoard
-              state={state}
-              mySeat={mySeat}
-              bottomSeat={solo}
-              seats={seatInfo}
-              turnDeadline={null}
-              onMove={(m) => setState((s) => s && applyMove(s, m))}
-              onEndChain={() => setState((s) => s && endChain(s))}
-            />
-            <AnimatePresence>
-              {state.winner !== null && (
-                <EndCard
-                  state={state}
-                  seatInfo={seatInfo}
-                  solo={solo}
-                  onRematch={() => setState(createGame(seats, setup.board))}
-                  onSetup={() => setState(null)}
-                />
-              )}
-            </AnimatePresence>
+          <div className="w-full">
+            <div className="relative w-full">
+              <GameBoard
+                state={state}
+                mySeat={mySeat}
+                paused={paused}
+                bottomSeat={solo}
+                seats={seatInfo}
+                turnDeadline={turnDeadline}
+                turnMs={clockMs || undefined}
+                hint={hint}
+                onMove={(choice) => dispatch({ type: 'play', from: state, choice })}
+                onEndChain={() => dispatch({ type: 'play', from: state, choice: 'end-chain' })}
+              />
+              <AnimatePresence>
+                {paused && (
+                  <PauseCard
+                    onResume={togglePause}
+                    onRestart={start}
+                    onSetup={() => dispatch({ type: 'setup' })}
+                  />
+                )}
+                {state.winner !== null && (
+                  <EndCard
+                    state={state}
+                    seatInfo={seatInfo}
+                    solo={solo}
+                    onRematch={start}
+                    onSetup={() => dispatch({ type: 'setup' })}
+                  />
+                )}
+              </AnimatePresence>
+            </div>
+            <div className="mx-auto mt-2 flex w-full max-w-xl flex-wrap justify-center gap-2 px-4">
+              <ControlButton
+                icon={<Undo2 />}
+                label={t('control.undo')}
+                shortcut="U"
+                disabled={!canUndo}
+                onClick={undo}
+              />
+              <ControlButton
+                icon={<Lightbulb />}
+                label={thinking === state ? t('control.hinting') : t('control.hint')}
+                shortcut="H"
+                disabled={!canHint}
+                onClick={askHint}
+              />
+              <ControlButton
+                icon={paused ? <Resume /> : <Pause />}
+                label={paused ? t('control.resume') : t('control.pause')}
+                shortcut="P"
+                pressed={paused}
+                disabled={state.winner !== null}
+                onClick={togglePause}
+              />
+              <MoveLog past={past} board={state.board} />
+            </div>
           </div>
         ) : (
-          <SetupCard
-            look={look}
-            setup={setup}
-            onChange={setSetup}
-            onStart={() => setState(createGame(seats, setup.board))}
-          />
+          <SetupCard look={look} setup={setup} onChange={setSetup} onStart={start} />
         )}
       </main>
     </Scene>
@@ -167,6 +328,7 @@ function SetupCard({
   onStart: () => void;
 }) {
   const t = useT('game');
+  const num = useNum();
   const seatName = useSeatName(setup.board);
   return (
     <section className={cn(WRAP, 'py-6 sm:py-10')}>
@@ -210,6 +372,59 @@ function SetupCard({
           ))}
         </ul>
 
+        <h2 id="mode-label" className="mt-6 font-display text-lg font-extrabold">
+          {t('setup.mode')}
+        </h2>
+        <div
+          role="group"
+          aria-labelledby="mode-label"
+          className="mt-2 flex gap-1 rounded-full bg-chalk/70 p-1"
+        >
+          {(['classic', 'chief'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={setup.mode === m}
+              disabled={m === 'chief' && !chiefAllowed(setup.board)}
+              onClick={() => {
+                play('click');
+                onChange({ ...setup, mode: m });
+              }}
+              className={cn(SEGMENT, 'disabled:pointer-events-none disabled:opacity-50')}
+            >
+              {t(`mode.${m}`)}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm">
+          {chiefAllowed(setup.board) ? t(`mode.${setup.mode}.hint`) : t('mode.chief.none')}
+        </p>
+
+        <h2 id="clock-label" className="mt-6 font-display text-lg font-extrabold">
+          {t('setup.clock')}
+        </h2>
+        <div
+          role="group"
+          aria-labelledby="clock-label"
+          className="mt-2 flex gap-1 rounded-full bg-chalk/70 p-1"
+        >
+          {CLOCKS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={setup.clock === c}
+              onClick={() => {
+                play('click');
+                onChange({ ...setup, clock: c });
+              }}
+              className={SEGMENT}
+            >
+              {c === 0 ? t('clock.off') : t('clock.seconds', { n: num(c) })}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2 text-sm">{t('clock.hint')}</p>
+
         <LookPicker value={look} onChange={saveLook} className="mt-6" />
 
         {/* Stays in reach at the bottom of the screen while the choices scroll. */}
@@ -220,6 +435,155 @@ function SetupCard({
         </div>
       </SetupLayout>
     </section>
+  );
+}
+
+/** A pill under the board: icon and word, with its key shortcut announced. */
+function ControlButton({
+  icon,
+  label,
+  shortcut,
+  disabled,
+  pressed,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  shortcut: string;
+  disabled?: boolean;
+  pressed?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      variant="outline"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={pressed}
+      aria-keyshortcuts={shortcut}
+      title={`${label} (${shortcut})`}
+      className="h-11 gap-2 rounded-full bg-chalk px-4 font-display text-sm font-extrabold text-charcoal shadow-clay hover:bg-chalk hover:shadow-clay-lift aria-pressed:bg-charcoal aria-pressed:text-chalk sm:text-base [&_svg:not([class*='size-'])]:size-5"
+    >
+      {icon}
+      {label}
+    </Button>
+  );
+}
+
+/** Over the board while paused: the AI waits and the board takes no moves. */
+function PauseCard({
+  onResume,
+  onRestart,
+  onSetup,
+}: {
+  onResume: () => void;
+  onRestart: () => void;
+  onSetup: () => void;
+}) {
+  const t = useT('game');
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.25 }}
+      className="absolute inset-0 z-20 flex items-center justify-center bg-charcoal/50 p-4"
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pause-title"
+        className="w-full max-w-sm rounded-clay bg-card p-6 shadow-clay-lift 3xl:max-w-md 3xl:p-8"
+      >
+        <h2 id="pause-title" className="font-display text-3xl font-extrabold">
+          {t('pause.title')}
+        </h2>
+        <p className="mt-1">{t('pause.lead')}</p>
+        <div className="mt-6 flex flex-col gap-2">
+          <Button autoFocus onClick={onResume} className={CTA}>
+            {t('control.resume')}
+          </Button>
+          <Button variant="outline" onClick={onRestart} className={cn(CTA, 'bg-chalk shadow-none')}>
+            {t('pause.restart')}
+          </Button>
+          <Button variant="outline" onClick={onSetup} className={cn(CTA, 'bg-chalk shadow-none')}>
+            {t('end.setup')}
+          </Button>
+          <Button asChild variant="ghost" className={cn(CTA, 'shadow-none')}>
+            <Link to="/">{t('end.home')}</Link>
+          </Button>
+        </div>
+      </section>
+    </motion.div>
+  );
+}
+
+/** Every step of the game so far, newest first, in a panel that opens under the controls. */
+function MoveLog({ past, board }: { past: Step[]; board: BoardId | undefined }) {
+  const t = useT('game');
+  const num = useNum();
+  const seatName = useSeatName(board);
+  const place = usePlace();
+  const [open, setOpen] = useState(false);
+  const b = BOARDS[board ?? 'four'];
+  return (
+    <>
+      <Button
+        variant="outline"
+        aria-expanded={open}
+        aria-controls="move-log"
+        onClick={() => {
+          play('click');
+          setOpen((o) => !o);
+        }}
+        className="h-11 gap-2 rounded-full bg-chalk px-4 font-display text-sm font-extrabold text-charcoal shadow-clay hover:bg-chalk hover:shadow-clay-lift aria-expanded:bg-charcoal aria-expanded:text-chalk sm:text-base [&_svg:not([class*='size-'])]:size-5"
+      >
+        <ListOrdered />
+        {t('control.moves', { n: num(past.length) })}
+      </Button>
+      {open && (
+        <ol
+          id="move-log"
+          aria-label={t('control.movesTitle')}
+          className="mt-1 max-h-56 w-full overflow-y-auto rounded-clay bg-card p-3 text-sm shadow-clay"
+        >
+          {past.length === 0 && <li>{t('log.empty')}</li>}
+          {past
+            .map((p, i) => ({ p, i }))
+            .reverse()
+            .map(({ p: { seat, choice }, i }) => {
+              const took = choice !== 'end-chain' && jumpedPoint(choice, b) !== null;
+              const what =
+                choice === 'end-chain'
+                  ? t('log.endChain')
+                  : choice.from === HAND
+                    ? `+ ${place.short(choice.to)}`
+                    : `${place.short(choice.from)} ${took ? '×' : '→'} ${place.short(choice.to)}`;
+              const said =
+                choice === 'end-chain'
+                  ? t('log.endChain')
+                  : choice.from === HAND
+                    ? t('say.place', { name: seatName(seat), to: place.full(choice.to) })
+                    : t('say.move', {
+                        name: seatName(seat),
+                        from: place.full(choice.from),
+                        to: place.full(choice.to),
+                      }) + (took ? `. ${t('say.capture', { n: num(1) })}` : '');
+              return (
+                <li
+                  key={i}
+                  aria-label={`${num(i + 1)}. ${said}`}
+                  className="flex items-center gap-2 border-b border-charcoal/10 py-1 last:border-0"
+                >
+                  <span className="w-8 text-right tabular-nums opacity-70">{num(i + 1)}</span>
+                  <SeatPip seat={seat} board={board} className="size-5" />
+                  <span className="font-display font-extrabold tabular-nums">{what}</span>
+                </li>
+              );
+            })}
+        </ol>
+      )}
+    </>
   );
 }
 

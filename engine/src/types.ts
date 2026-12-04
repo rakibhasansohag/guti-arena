@@ -3,9 +3,10 @@ export type PointId = string; // "g-r-c" for grid, "t-<n|e|s|w>-<m|b>-<0|1|2>" f
 
 /**
  * Which board a game is played on: 'four' is the four-colour board, 'three' the three-player
- * hexagon, the others are two-player. 'bagh' is Bagh-chal: tigers (seat 0) against goats (seat 2).
+ * hexagon, 'cross' the four-player crossroads, the others are two-player. 'bagh' is Bagh-chal:
+ * tigers (seat 0) against goats (seat 2).
  */
-export type BoardId = 'four' | 'three' | 'classic' | 'quick' | 'lau' | 'bagh';
+export type BoardId = 'four' | 'three' | 'classic' | 'quick' | 'lau' | 'bagh' | 'cross' | 'field';
 
 export interface Move {
   from: PointId; // `HAND` when a goat is placed in Bagh-chal
@@ -23,6 +24,8 @@ export interface GameState {
   chainFrom: PointId | null; // set while a piece is mid multi-jump
   quietRounds: number; // full rounds since the last capture
   inHand?: number; // Bagh-chal only: goats not yet placed
+  /** Chief mode only: where each seat's chief stands. Losing the chief knocks the seat out. */
+  chiefs?: Partial<Record<Seat, PointId>>;
   winner: Seat | 'draw' | null;
 }
 

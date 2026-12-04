@@ -39,6 +39,8 @@ const GUIDES = [
   'quick-guti',
   'lau-kata-kati',
   'bagh-chal',
+  'crossroads',
+  'big-field',
 ]; // web/src/share/guides.ts
 const pages = [
   ['/', 'index.html'],

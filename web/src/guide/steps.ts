@@ -47,6 +47,9 @@ const fiveSteps = (board: BoardId): Step[] => [
 
 const lau = start('lau');
 
+/** The crossroads' middle 3 by 3 and the first point of each arm. */
+const CROSSING: View = [1.4, 1.4, 5.2, 5.2];
+
 /** The pictures of each game's guide, in reading order. The words are in `content.<lang>.ts`. */
 export const STEPS: Record<BoardId, Step[]> = {
   four: [
@@ -153,5 +156,65 @@ export const STEPS: Record<BoardId, Step[]> = {
         'g-2-2': 2,
       },
     },
+  ],
+  cross: [
+    { key: 'setup', pieces: start('cross') },
+    {
+      key: 'move',
+      view: CROSSING,
+      pieces: { 'g-4-4': 0 },
+      arrows: ['g-3-3', 'g-3-4', 'g-3-5', 'g-4-3', 'g-4-5', 'g-5-3', 'g-5-4', 'g-5-5'].map(
+        (to) => ({
+          from: 'g-4-4',
+          to,
+        }),
+      ),
+    },
+    {
+      key: 'capture',
+      pieces: { 'g-4-2': 0 },
+      ghosts: { 'g-4-3': 1 },
+      arrows: [{ from: 'g-4-2', to: 'g-4-4' }],
+    },
+    {
+      key: 'chain',
+      pieces: { 'g-4-2': 0 },
+      ghosts: { 'g-4-3': 1, 'g-3-4': 3 },
+      arrows: [
+        { from: 'g-4-2', to: 'g-4-4' },
+        { from: 'g-4-4', to: 'g-2-4' },
+      ],
+    },
+    { key: 'win', pieces: { 'g-1-4': 0, 'g-4-4': 0, 'g-5-6': 0 } },
+  ],
+  field: [
+    { key: 'setup', pieces: start('field') },
+    {
+      key: 'move',
+      view: [1.4, 1.4, 3.2, 3.2],
+      pieces: { 'g-3-3': 0 },
+      arrows: ['g-2-2', 'g-2-3', 'g-2-4', 'g-3-2', 'g-3-4', 'g-4-2', 'g-4-3', 'g-4-4'].map(
+        (to) => ({
+          from: 'g-3-3',
+          to,
+        }),
+      ),
+    },
+    {
+      key: 'capture',
+      pieces: { 'g-3-1': 0 },
+      ghosts: { 'g-3-2': 2 },
+      arrows: [{ from: 'g-3-1', to: 'g-3-3' }],
+    },
+    {
+      key: 'chain',
+      pieces: { 'g-3-1': 0 },
+      ghosts: { 'g-3-2': 2, 'g-4-4': 2 },
+      arrows: [
+        { from: 'g-3-1', to: 'g-3-3' },
+        { from: 'g-3-3', to: 'g-5-5' },
+      ],
+    },
+    { key: 'win', pieces: { 'g-1-1': 0, 'g-3-4': 0, 'g-5-2': 0 } },
   ],
 };

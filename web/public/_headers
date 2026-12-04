@@ -6,6 +6,10 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
 
+# The service worker must be checked for a new version on every visit.
+/sw.js
+  Cache-Control: no-cache
+
 # Vite file names carry a content hash, so they never change.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

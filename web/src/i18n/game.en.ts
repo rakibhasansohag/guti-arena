@@ -153,7 +153,6 @@ export default {
   'control.hinting': 'Thinking…',
   'control.pause': 'Pause',
   'control.resume': 'Resume',
-  'control.moves': 'Moves ({n})',
   'control.movesTitle': 'Moves so far, newest first',
   'log.empty': 'No moves yet.',
   'log.endChain': 'ended the jump chain',
@@ -188,4 +187,6 @@ export default {
     'Each person gets this long for a move. When time runs out, a medium AI moves for them.',
   'point.chief': '{piece}, the chief',
   'chief.lost': 'Chief taken',
+  'control.bar': 'Game controls',
+  'control.movesShort': 'Moves',
 } satisfies Dict;

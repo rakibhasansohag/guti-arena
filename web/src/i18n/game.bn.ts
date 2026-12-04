@@ -152,7 +152,6 @@ export default {
   'control.hinting': 'ভাবছে…',
   'control.pause': 'থামান',
   'control.resume': 'আবার চালু',
-  'control.moves': 'চাল ({n})',
   'control.movesTitle': 'এ পর্যন্ত চাল, নতুনটা আগে',
   'log.empty': 'এখনো কোনো চাল হয়নি।',
   'log.endChain': 'লাফের সারি থামাল',
@@ -186,4 +185,6 @@ export default {
   'clock.hint': 'প্রত্যেক মানুষ এক চালে এতটুকু সময় পায়। সময় ফুরোলে মাঝারি AI তার হয়ে চাল দেয়।',
   'point.chief': '{piece}, সর্দার',
   'chief.lost': 'সর্দার খাওয়া গেছে',
+  'control.bar': 'খেলার বোতাম',
+  'control.movesShort': 'চাল',
 } satisfies Dict;

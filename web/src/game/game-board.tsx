@@ -42,6 +42,7 @@ import { play } from './sound.ts';
 import { buzz, motionPolicy, useSettings } from './settings.ts';
 import { track, type Tracked } from './track.ts';
 import { useNum } from './use-num.ts';
+import { usePlace } from './use-place.ts';
 
 const SEATS: Seat[] = [0, 1, 2, 3];
 /** The server's turn length (worker/src/room-logic.ts); the timer ring drains from here. */
@@ -60,6 +61,10 @@ export interface GameBoardProps {
   bottomSeat?: Seat | null;
   /** A speech bubble over a seat's panel (reactions); it opens away from the board's edge it sits on. */
   bubbles?: Partial<Record<Seat, ReactNode>>;
+  /** A suggested move to show (the Hint button); ignored once the state moves on. */
+  hint?: { state: GameState; choice: Move | 'end-chain' } | null;
+  /** The game is paused: nobody moves and the status says so. */
+  paused?: boolean;
   className?: string;
 }
 
@@ -73,6 +78,8 @@ export function GameBoard({
   turnDeadline,
   bottomSeat = mySeat,
   bubbles,
+  hint: suggestion,
+  paused = false,
   className,
 }: GameBoardProps) {
   const t = useT('game');
@@ -97,7 +104,7 @@ export function GameBoard({
     setTracked(tracked);
   }
 
-  const myTurn = mySeat !== null && state.turn === mySeat && state.winner === null;
+  const myTurn = !paused && mySeat !== null && state.turn === mySeat && state.winner === null;
   const legal = useMemo(() => (myTurn ? legalMoves(state) : []), [myTurn, state]);
 
   // Selection belongs to one state; a new state clears it without an effect.
@@ -270,12 +277,7 @@ export function GameBoard({
   const name = (s: Seat) => seats[s]?.name || seatName(s);
   const bagh = state.board === 'bagh';
 
-  function place(id: PointId): string {
-    const [kind, a, b, c] = id.split('-');
-    return kind === 'g'
-      ? t('point.grid', { row: num(Number(a) + 1), col: num(Number(b) + 1) })
-      : t('point.triangle', { side: t(`side.${a}`), row: t(`row.${b}`), n: num(Number(c) + 1) });
-  }
+  const place = usePlace().full;
   /** A piece's name for screen readers: its colour, or tiger and goat in Bagh-chal. */
   const pieceName = (seat: Seat) =>
     bagh ? t(seat === GOAT ? 'piece.goat' : 'piece.tiger') : t(`piece.${SEAT_COLOUR_NAME[seat]}`);
@@ -303,25 +305,36 @@ export function GameBoard({
   const status =
     state.winner !== null
       ? ''
-      : myTurn
-        ? t(
-            state.chainFrom
-              ? forced
-                ? 'status.mustChain'
-                : 'status.chain'
-              : placing
-                ? 'status.place'
-                : selected
-                  ? 'status.pickTarget'
-                  : forced && legal.some((m) => jumpedPoint(m, board) !== null)
-                    ? 'status.mustCapture'
-                    : 'status.yourTurn',
-          )
-        : seats[state.turn]?.kind === 'ai'
-          ? t('status.thinking', { name: name(state.turn) })
-          : t('status.turn', { name: name(state.turn) });
+      : paused
+        ? t('pause.title')
+        : myTurn
+          ? t(
+              state.chainFrom
+                ? forced
+                  ? 'status.mustChain'
+                  : 'status.chain'
+                : placing
+                  ? 'status.place'
+                  : selected
+                    ? 'status.pickTarget'
+                    : forced && legal.some((m) => jumpedPoint(m, board) !== null)
+                      ? 'status.mustCapture'
+                      : 'status.yourTurn',
+            )
+          : seats[state.turn]?.kind === 'ai'
+            ? t('status.thinking', { name: name(state.turn) })
+            : t('status.turn', { name: name(state.turn) });
 
   // What just happened, read out by screen readers: who moved from where to where, and what fell.
+  const shown = suggestion?.state === state ? suggestion.choice : null;
+  const hintText = !shown
+    ? ''
+    : shown === 'end-chain'
+      ? t('say.hintEnd')
+      : shown.from === HAND
+        ? t('say.hintPlace', { to: place(shown.to) })
+        : t('say.hint', { from: place(shown.from), to: place(shown.to) });
+
   const lm = tracked.lastMove;
   const landed = lm?.to ?? tracked.placed;
   const mover = landed ? tracked.pieces[landed] : undefined;
@@ -497,6 +510,40 @@ export function GameBoard({
                 />
               ))}
             </AnimatePresence>
+            {shown && shown !== 'end-chain' && (
+              // The hint: a clay line from the piece to where it should go, both ends marked.
+              <g className="pointer-events-none" stroke="var(--color-clay-deep)" fill="none">
+                {shown.from !== HAND && (
+                  <>
+                    <line
+                      x1={pos[shown.from]!.x}
+                      y1={pos[shown.from]!.y}
+                      x2={pos[shown.to]!.x}
+                      y2={pos[shown.to]!.y}
+                      strokeWidth={0.08}
+                      strokeDasharray="0.14 0.1"
+                      strokeLinecap="round"
+                    />
+                    <motion.circle
+                      cx={pos[shown.from]!.x}
+                      cy={pos[shown.from]!.y}
+                      r={0.5}
+                      strokeWidth={0.1}
+                      animate={{ opacity: [1, 0.4, 1] }}
+                      transition={{ duration: 1.2, repeat: Infinity }}
+                    />
+                  </>
+                )}
+                <circle
+                  cx={pos[shown.to]!.x}
+                  cy={pos[shown.to]!.y}
+                  r={0.24}
+                  fill="var(--color-clay)"
+                  stroke="var(--color-chalk)"
+                  strokeWidth={0.06}
+                />
+              </g>
+            )}
             {keyboard && focus && (
               <circle
                 cx={pos[focus]!.x}
@@ -570,6 +617,11 @@ export function GameBoard({
           <p className="sr-only" aria-live="polite">
             {announce}
           </p>
+          {hintText && (
+            <p role="status" className="w-full text-center font-display font-extrabold">
+              {hintText}
+            </p>
+          )}
         </div>
       </div>
     </MotionConfig>

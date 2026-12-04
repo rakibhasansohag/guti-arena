@@ -348,5 +348,110 @@ export default {
         },
       ],
     },
+    cross: {
+      name: 'Crossroads',
+      seoTitle: 'Crossroads: a four-player guti game on a cross board, rules | Guti Arena',
+      seoDescription:
+        'Rules of Crossroads, a Guti Arena original for four players: a plus-shaped board, 9 pieces each, an empty crossing in the middle. Setup, moving, capturing and how to win.',
+      title: 'How to play Crossroads',
+      intro:
+        'Four armies, one crossing. Each player holds an arm of a plus-shaped board with 9 pieces, and the square in the middle starts empty. Every fight happens where the roads meet. A Guti Arena original, quicker than Four colours.',
+      steps: {
+        setup: {
+          title: 'The board and the start',
+          body: 'A plus shape of 45 points: four arms, 3 points wide and 3 long, around a 3 by 3 crossing. Blue holds the north arm, yellow east, white south, red west. The crossing starts empty.',
+          alt: 'The crossroads board at the start, with the middle square empty',
+        },
+        move: {
+          title: 'Move one step',
+          body: 'Move one piece along a line to the empty point next to it, in any direction. Diagonal lines run through every other point, as on the classic board.',
+          alt: 'A blue piece in the middle with arrows to the eight points around it',
+        },
+        capture: {
+          title: 'Capture by jumping',
+          body: JUMP,
+          alt: 'A blue piece jumps a yellow piece',
+        },
+        chain: {
+          title: 'Jump again',
+          body: CHAIN + ' A chain may take pieces of different colours.',
+          alt: 'A blue piece takes a yellow piece, then a red one, in one turn',
+        },
+        win: {
+          title: 'How to win',
+          body: 'A colour with no pieces is out. Be the last colour on the board. If 40 full rounds pass with no capture, the colour with the most pieces wins; a tie is a draw.',
+          alt: 'Only blue pieces remain',
+        },
+      },
+      lesson:
+        'You are blue. Take both yellow pieces in one turn: across, then up into the north arm.',
+      tips: [
+        'Do not rush into the crossing alone: three rivals can reach it.',
+        'Let two rivals fight in the middle, then take the piece left standing.',
+        'Your arm is a safe pocket. Pieces deep in it are hard to jump.',
+      ],
+      faq: [
+        {
+          q: 'Is Crossroads a traditional game?',
+          a: 'No. It is a Guti Arena original built from the traditional moves and the diagonal pattern of the classic board.',
+        },
+        {
+          q: 'Can fewer than four play?',
+          a: 'Every seat plays. Fill the seats without a person with AI.',
+        },
+        { q: 'How long does a game take?', a: 'Usually five to ten minutes.' },
+      ],
+    },
+    field: {
+      name: 'Big field',
+      seoTitle: 'Big field: a long two-player guti game on a 7 by 7 board, rules | Guti Arena',
+      seoDescription:
+        'Rules of Big field, a Guti Arena original for two: a 7 by 7 board with diagonals and 21 pieces each. Setup, moving, capturing and how to win.',
+      title: 'How to play Big field',
+      intro:
+        'The long game. Two players line up 21 pieces each on a 7 by 7 board with diagonals, with one empty row between them. There is room to plan, set traps and build a wall. A Guti Arena original.',
+      steps: {
+        setup: {
+          title: 'The board and the start',
+          body: 'A 7 by 7 grid with diagonal lines through every other point: 49 points. Each player fills their three nearest rows, 21 pieces. The middle row starts empty.',
+          alt: 'The big field at the start, with the middle row empty',
+        },
+        move: {
+          title: 'Move one step',
+          body: 'Move one piece along a line to the empty point next to it, in any direction. Only some points have diagonal lines.',
+          alt: 'A blue piece in the centre with arrows to the eight points around it',
+        },
+        capture: {
+          title: 'Capture by jumping',
+          body: JUMP,
+          alt: 'A blue piece jumps a white piece',
+        },
+        chain: {
+          title: 'Jump again',
+          body: CHAIN,
+          alt: 'A blue piece takes two white pieces in one turn',
+        },
+        win: {
+          title: 'How to win',
+          body: 'Take all of your rival’s pieces. If 40 full rounds pass with no capture, the player with more pieces wins; equal counts are a draw.',
+          alt: 'Only blue pieces remain',
+        },
+      },
+      lesson:
+        'You are blue. Take both white pieces in one turn: along the row, then down the diagonal.',
+      tips: [
+        'The first move into the middle row can be taken at once. Keep a piece behind it to take back.',
+        'Keep your back row full as long as you can: it stops long chains.',
+        'Points with diagonals reach eight ways. Hold them in the middle of the board.',
+      ],
+      faq: [
+        {
+          q: 'Is Big field a traditional game?',
+          a: 'It is a Guti Arena original: the traditional moves on a bigger board.',
+        },
+        { q: 'Who moves first?', a: 'Blue, at the top.' },
+        { q: 'How long does a game take?', a: 'Usually ten to fifteen minutes.' },
+      ],
+    },
   },
 } satisfies GuideContent;
